@@ -1,65 +1,60 @@
 import OMAReductions.R_Erdos727_erdos_727_R1_H4_R2
 
--- Step Erdos727.erdos_727.R1.H4.R2.H2: hypothesis H2 of reduction Erdos727.erdos_727.R1.H4.R2
--- Credit: @ProprietorIvan
--- H2 := ∀ n i p : ℕ, p.Prime → 0 < i → 2*i < p → p ∣ n+i →   n.centralBinom.factorization p =     (n+i).factorization p + (n+i).centralBinom.factorization p
+-- Step Erdos727.erdos_727.R1.H4.R2.H2: iterate (m + 1) C(2m + 2, m + 1) = 2 (2m + 1) C(2m, m)
+-- for m = n, ..., n + i - 1. Since p > 2i is odd and p divides n + i, p divides none of the
+-- factors 2 (2m + 1) (each lies within 2i of 2 (n + i)) and none of n + 1, ..., n + i - 1, so
+-- the p-adic valuation of C(2m, m) is constant until the last step, which loses v_p(n + i).
+-- Credit: @58trgrgy2s-oss
 
-theorem OMA.solution : OMA.R_Erdos727_erdos_727_R1_H4_R2.H2 := by
-  intro n i p hp hi h2i hdvd
-  have M : ∀ (a t : ℕ), (∀ j, a < j → j ≤ a + t → ¬ p ∣ j) →
-      ((a + t).factorial).factorization p = (a.factorial).factorization p := by
-    intro a t
-    induction t with
-    | zero => intro _; rfl
-    | succ t ih =>
-      intro h
-      have h1 : ((a + t).factorial).factorization p = (a.factorial).factorization p :=
-        ih (fun j hj1 hj2 => h j hj1 (by omega))
-      have h2 : ¬ p ∣ a + t + 1 := h (a + t + 1) (by omega) (by omega)
-      rw [show a + (t + 1) = (a + t) + 1 by ring, Nat.factorial_succ,
-        Nat.factorization_mul (by omega) (Nat.factorial_ne_zero _), Finsupp.add_apply,
-        Nat.factorization_eq_zero_of_not_dvd h2, zero_add, h1]
-  have key : ∀ (a b : ℕ), a < b → (∀ j, a < j → j < b → ¬ p ∣ j) →
-      (b.factorial).factorization p = b.factorization p + (a.factorial).factorization p := by
-    intro a b hab h
-    obtain ⟨t, rfl⟩ : ∃ t, b = a + t + 1 := ⟨b - a - 1, by omega⟩
-    rw [Nat.factorial_succ, Nat.factorization_mul (by omega) (Nat.factorial_ne_zero _),
-      Finsupp.add_apply, M a t (fun j hj1 hj2 => h j hj1 (by omega))]
-  have hnodiv : ∀ (b s : ℕ), p ∣ b → 0 < s → s < p → s ≤ b → ¬ p ∣ b - s := by
-    intro b s hb hs hsp hsb hd
-    have h1 : p ∣ b - (b - s) := Nat.dvd_sub hb hd
-    rw [Nat.sub_sub_self hsb] at h1
-    have h2 := Nat.le_of_dvd hs h1
-    omega
-  have e1 : ((n + i).factorial).factorization p =
-      (n + i).factorization p + (n.factorial).factorization p :=
-    key n (n + i) (by omega) (fun j hj1 hj2 => by
-      have h := hnodiv (n + i) (n + i - j) hdvd (by omega) (by omega) (by omega)
-      rwa [Nat.sub_sub_self (by omega)] at h)
-  have hdvd2 : p ∣ 2 * (n + i) := Dvd.dvd.mul_left hdvd 2
-  have e2 : ((2 * (n + i)).factorial).factorization p =
-      (2 * (n + i)).factorization p + ((2 * n).factorial).factorization p :=
-    key (2 * n) (2 * (n + i)) (by omega) (fun j hj1 hj2 => by
-      have h := hnodiv (2 * (n + i)) (2 * (n + i) - j) hdvd2 (by omega) (by omega) (by omega)
-      rwa [Nat.sub_sub_self (by omega)] at h)
-  have e3 : (2 * (n + i)).factorization p = (n + i).factorization p := by
-    have h2 : ¬ p ∣ 2 := fun h => by
-      have := Nat.le_of_dvd (by norm_num) h
+namespace OMA.P_Erdos727_erdos_727_R1_H4_R2_H2
+
+theorem centralBinom_step (p m : ℕ) (hm : ¬ p ∣ 2 * (2 * m + 1)) :
+    (m + 1).factorization p + (m + 1).centralBinom.factorization p =
+      m.centralBinom.factorization p := by
+  have h := congrArg (fun x => x.factorization p) (Nat.succ_mul_centralBinom_succ m)
+  rw [Nat.factorization_mul (by omega) (Nat.centralBinom_ne_zero _),
+    Nat.factorization_mul (by omega) (Nat.centralBinom_ne_zero _)] at h
+  simp only [Finsupp.add_apply] at h
+  rw [Nat.factorization_eq_zero_of_not_dvd hm, zero_add] at h
+  exact h
+
+theorem main_step : ∀ n i p : ℕ, p.Prime → 0 < i → 2*i < p → p ∣ n+i →
+    n.centralBinom.factorization p =
+      (n+i).factorization p + (n+i).centralBinom.factorization p := by
+  intro n i p hp hi hpi hdvd
+  obtain ⟨i, rfl⟩ : ∃ i', i = i' + 1 := ⟨i - 1, by omega⟩
+  have hp2 : ¬ p ∣ 2 := fun h => by have := Nat.le_of_dvd (by norm_num) h; omega
+  have hodd : ∀ j, j ≤ i → ¬ p ∣ 2 * (2 * (n + j) + 1) := by
+    intro j hj h
+    rcases (Nat.Prime.dvd_mul hp).1 h with h | h
+    · exact hp2 h
+    · have h2 : p ∣ 2 * (n + (i + 1)) := Dvd.dvd.mul_left hdvd 2
+      have e : 2 * (n + (i + 1)) = (2 * (n + j) + 1) + (2 * (i - j) + 1) := by omega
+      rw [e] at h2
+      have h4 := (Nat.dvd_add_right h).1 h2
+      have := Nat.le_of_dvd (by omega) h4
       omega
-    rw [Nat.factorization_mul (by norm_num) (by omega), Finsupp.add_apply,
-      Nat.factorization_eq_zero_of_not_dvd h2, zero_add]
-  have cb : ∀ m : ℕ, m.centralBinom.factorization p + 2 * (m.factorial).factorization p =
-      ((2 * m).factorial).factorization p := by
-    intro m
-    have h := Nat.choose_mul_factorial_mul_factorial (show m ≤ 2 * m by omega)
-    rw [show 2 * m - m = m by omega] at h
-    have hc : (2 * m).choose m ≠ 0 := (Nat.choose_pos (by omega)).ne'
-    rw [← h, Nat.centralBinom_eq_two_mul_choose,
-      Nat.factorization_mul (Nat.mul_ne_zero hc (Nat.factorial_ne_zero _)) (Nat.factorial_ne_zero _),
-      Nat.factorization_mul hc (Nat.factorial_ne_zero _)]
-    simp only [Finsupp.add_apply]
-    ring
-  have c1 := cb n
-  have c2 := cb (n + i)
-  omega
+  have hnd : ∀ j, j < i → ¬ p ∣ n + j + 1 := by
+    intro j hj h
+    have e : n + (i + 1) = (n + j + 1) + (i - j) := by omega
+    rw [e] at hdvd
+    have h4 := (Nat.dvd_add_right h).1 hdvd
+    have := Nat.le_of_dvd (by omega) h4
+    omega
+  have hconst : ∀ j, j ≤ i →
+      (n + j).centralBinom.factorization p = n.centralBinom.factorization p := by
+    intro j
+    induction j with
+    | zero => intro _; simp
+    | succ j ih =>
+      intro hj
+      have h := centralBinom_step p (n + j) (hodd j (by omega))
+      rw [← add_assoc, ← ih (by omega), ← h,
+        Nat.factorization_eq_zero_of_not_dvd (hnd j (by omega)), zero_add]
+  have h := centralBinom_step p (n + i) (hodd i le_rfl)
+  rw [← add_assoc, h, hconst i le_rfl]
 
+end OMA.P_Erdos727_erdos_727_R1_H4_R2_H2
+
+theorem OMA.solution : OMA.R_Erdos727_erdos_727_R1_H4_R2.H2 :=
+  OMA.P_Erdos727_erdos_727_R1_H4_R2_H2.main_step
